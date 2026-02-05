@@ -1,7 +1,20 @@
 
-  <title><?= $baby == 'input' ? 'Add New Menu' : 'Edit Menu' ?></title>
-
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;500;600&display=swap');
+
+    :root {
+      --beige: #fdf9f5;
+      --warm-beige: #e8d5c4;
+      --brown: #7a5e4b;
+      --light-brown: #9c8a7d;
+      --sand: #f8f4f0;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
 
     body {
       font-family: 'Inter', sans-serif;
@@ -42,7 +55,7 @@
     }
 
     /* Form Card */
-    .menu-form-card {
+    .settings-card {
       background: white;
       border-radius: 24px;
       padding: 48px;
@@ -51,7 +64,7 @@
       overflow: hidden;
     }
 
-    .menu-form-card::before {
+    .settings-card::before {
       content: '';
       position: absolute;
       top: 0;
@@ -66,32 +79,24 @@
       font-size: 26px;
       font-weight: 700;
       color: var(--brown);
-      text-align: center;
       margin-bottom: 36px;
-      letter-spacing: -0.3px;
+      text-align: center;
     }
 
     .form-group {
-      margin-bottom: 24px;
+      margin-bottom: 28px;
     }
 
     .form-label {
       display: block;
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 600;
       color: var(--brown);
       margin-bottom: 10px;
     }
 
-    .form-hint {
-      font-size: 13px;
-      color: var(--light-brown);
-      margin-top: 6px;
-    }
-
-    /* Input & File */
     .form-input,
-    .form-file-input {
+    .form-file {
       width: 100%;
       padding: 16px 20px;
       font-size: 16px;
@@ -104,32 +109,34 @@
     }
 
     .form-input:focus,
-    .form-file-input:focus {
+    .form-file:focus {
       outline: none;
       border-color: var(--warm-beige);
       background: white;
       box-shadow: 0 0 0 3px rgba(217, 191, 165, 0.25);
     }
 
-    /* Preview Gambar */
-    .image-preview {
-      display: block;
-      margin: 0 auto 16px;
-      max-height: 220px;
-      object-fit: cover;
-      border-radius: 16px;
-      border: 1px solid #e9d7c7;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    /* Current Logo */
+    .current-logo {
+      margin-top: 8px;
     }
 
-    .image-preview-label {
-      text-align: center;
+    .current-logo img {
+      height: 80px;
+      object-fit: contain;
+      border: 1px solid #e9d7c7;
+      border-radius: 12px;
+      padding: 8px;
+      background: white;
+    }
+
+    .current-logo-label {
       font-size: 14px;
       color: var(--light-brown);
       margin-top: 8px;
     }
 
-    /* Tombol Submit */
+    /* Submit Button */
     .btn-submit {
       width: 100%;
       padding: 16px;
@@ -153,7 +160,7 @@
     }
 
     @media (max-width: 576px) {
-      .menu-form-card {
+      .settings-card {
         padding: 36px 24px;
       }
       .form-title {
@@ -169,57 +176,50 @@
     <i class="bi bi-arrow-left"></i> Back to Menu
   </a>
 
-  <div class="menu-form-card">
-    <h1 class="form-title">
-      <?= $baby == 'input' ? 'Add New Menu' : 'Edit Menu' ?>
-    </h1>
+  <div class="settings-card">
+    <h1 class="form-title">Website Settings</h1>
 
-    <form action="/savemenu/<?= $baby == 'input' ? 0 : $menu->menuid ?>" method="post" enctype="multipart/form-data" class="was-validated">
+    <form action="/websiteupdate" method="POST" enctype="multipart/form-data">
       @csrf
+      <input type="hidden" name="systemid" value="{{ $sys->systemid }}">
 
-      <!-- Preview Gambar (hanya saat edit) -->
-      <?php if ($baby !== 'input' && !empty($menu->picture)): ?>
-        <div class="form-group text-center">
-          <img src="<?= asset('storage/'.$menu->picture) ?>" 
-               alt="Menu Preview" 
-               class="image-preview">
-          <p class="image-preview-label">Current image</p>
+      <!-- Website Name -->
+      <div class="form-group">
+        <label class="form-label">Website Name</label>
+        <input type="text" name="name" class="form-input" value="{{ $sys->systemname }}" required>
+      </div>
+
+      <!-- Website Logo -->
+      <div class="form-group">
+        <label class="form-label">Website Logo</label>
+        <input type="file" name="logo" class="form-file" accept="image/*">
+        <div class="current-logo">
+          <img src="<?= asset('storage/' . $sys->systemlogo) ?>" alt="Current Logo">
+          <div class="current-logo-label">Current logo</div>
         </div>
-      <?php endif; ?>
-
-      <!-- Input Gambar -->
-      <div class="form-group">
-        <label class="form-label">Picture</label>
-        <input type="file" class="form-file-input" name="pic" accept="image/*">
-        <div class="form-hint">Format: JPG, PNG (max 2MB)</div>
       </div>
 
-      <!-- Nama Menu -->
+      <!-- Website Address -->
       <div class="form-group">
-        <label class="form-label">Menu Name</label>
-        <input type="text" class="form-input" name="n" required
-               value="<?= $baby == 'input' ? '' : htmlspecialchars($menu->menuname) ?>">
+        <label class="form-label">Website Address</label>
+        <input type="text" name="address" class="form-input" value="{{ $sys->systemaddress }}" required>
       </div>
 
-      <!-- Harga -->
+      <!-- Website Manager -->
       <div class="form-group">
-        <label class="form-label">Price</label>
-        <input type="text" class="form-input" name="p" required
-               value="<?= $baby == 'input' ? '' : htmlspecialchars($menu->price) ?>">
+        <label class="form-label">Website Manager</label>
+        <input type="text" name="manager" class="form-input" value="{{ $sys->manager }}" required>
       </div>
 
-      <!-- Detail -->
+      <!-- Website Contact -->
       <div class="form-group">
-        <label class="form-label">Description</label>
-        <input type="text" class="form-input" name="d" required
-               value="<?= $baby == 'input' ? '' : htmlspecialchars($menu->detail) ?>">
+        <label class="form-label">Website Contact</label>
+        <input type="text" name="contact" class="form-input" value="{{ $sys->systemcontact }}" required>
       </div>
 
-      <!-- Tombol Submit -->
-      <div class="d-grid mt-4">
-        <button type="submit" class="btn-submit">
-          <?= $baby == 'input' ? 'Save New Menu' : 'Save Changes' ?>
-        </button>
+      <!-- Submit Button -->
+      <div class="form-group">
+        <button type="submit" class="btn-submit">Save Settings</button>
       </div>
     </form>
   </div>

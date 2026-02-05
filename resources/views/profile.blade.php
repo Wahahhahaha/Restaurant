@@ -10,8 +10,8 @@
 
           <div class="edit-profile-body">
         <!-- Tombol Back -->
-        <a href="/home" class="btn-back1">
-          <i class="bi bi-arrow-left"></i> Back to home
+        <a href="/account" class="btn-back1">
+          <i class="bi bi-arrow-left"></i> Back to account
         </a>
 
     <div class="profile-body">
@@ -38,6 +38,12 @@
           <?= htmlspecialchars($data->phonenumber) ?>
         </div>
       </div>
+
+
+        <div class="form-group">
+          <label for="password" class="form-label">Password</label>
+          <a href="/editpassword/<?= $data->userid ?>" class="btn-edit-profile">Edit Password</a>
+        </div>
 
       <!-- Tombol Edit -->
       <div class="d-grid mt-4">

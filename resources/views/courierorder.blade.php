@@ -297,9 +297,10 @@
           <tr>
             <th>No</th>
             <th>Order ID</th>
+            <th>Order Date</th>
             <th>Total</th>
             <th>Status</th>
-            <th>Update Status</th>
+            <th>Action</th>
           </tr>
         </thead>
         <tbody>
@@ -312,6 +313,7 @@
               <tr>
                 <td>{{ $loop->iteration }}</td>
                 <td>#<?= htmlspecialchars($o->orderid) ?></td>
+                <td><?= htmlspecialchars($o->orderdate) ?></td>
                 <td>Rp<?= number_format($o->total, 0, ',', '.') ?></td>
                 <td>
                   <span class="status-badge <?= htmlspecialchars($o->status) ?>">
@@ -319,14 +321,9 @@
                   </span>
                 </td>
                 <td>
-                  <form action="/courier/status/<?= $o->orderid ?>" method="POST" class="update-form">
+                  <form action="/courier/accept/<?= $o->orderid ?>" method="POST" class="update-form">
                     <?= csrf_field() ?>
-                    <select name="status" class="status-select">
-                      <option value="pickup_assigned" <?= $o->status == 'pickup_assigned' ? 'selected' : '' ?>>Ready to Pickup</option>
-                      <option value="on_delivery" <?= $o->status == 'on_delivery' ? 'selected' : '' ?>>On Delivery</option>
-                      <option value="delivered" <?= $o->status == 'delivered' ? 'selected' : '' ?>>Delivered</option>
-                    </select>
-                    <button type="submit" class="btn-update">Update</button>
+                    <button type="submit" class="btn-update">Accept</button>
                   </form>
                 </td>
               </tr>

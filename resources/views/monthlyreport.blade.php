@@ -120,7 +120,7 @@
   </style>
 </head>
 <body onload="window.print()">
-  <h2>Chick Chi</h2>
+  <h2><?= $sys->systemname ?></h2>
   <h3>Monthly Profit & Loss Report</h3>
   <h3><?= strtoupper(date('F', mktime(0, 0, 0, $bulan, 1))) ?> <?= $tahun ?></h3>
 

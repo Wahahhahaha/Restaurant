@@ -122,18 +122,18 @@
 
 <nav class="navbar navbar-expand-lg navbar-soft fixed-top">
   <div class="container-fluid px-3">
-    <?php if (session('levelid')==1 || session('levelid')==2) { ?>
+    <?php if (session('levelid')==1 || session('levelid')==2 || session('levelid')==3) { ?>
       <a href="#" class="navbar-brand me-2" data-bs-toggle="offcanvas" data-bs-target="#demo" role="button">
         <span class="navbar-hamburger">☰</span>
       </a>
     <?php } ?>
    <a href="/home" class="navbar-brand">
-  <img src="/logo.png" 
+  <img src="<?= asset('storage/' . $sys->systemlogo) ?>" 
      height="40" 
      alt="Chick Chi"
      class="me-2"
      onerror="this.onerror=null; this.src='logo-default.png';">
-  Chick Chi
+  <?= $sys->systemname ?>
 </a>
     <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse">
       <span class="navbar-toggler-icon"></span>
@@ -149,10 +149,10 @@
           </li>
         <?php } ?>
 
-        <?php if (session('levelid')==2) { ?>
+        <?php if (session('levelid')==2 || session('levelid')==3) { ?>
           <li class="nav-item me-3">
             <a href="/cart" class="nav-link p-0">
-              <img src="cart.png" height="30" class="align-middle" id="Cart">
+              <img src="{{ asset('/cart.png') }}" height="30" class="align-middle" id="Cart">
             </a>
           </li>
         <?php } ?>
@@ -164,8 +164,8 @@
               Hi, <?= session('username'); ?>
             </a>
             <ul class="dropdown-menu dropdown-menu-end shadow">
-              <li><a class="dropdown-item" href="/profile"><i class="bi bi-person"></i> Profile</a></li>
-<!--               <li><a class="dropdown-item" href="#"><i class="bi bi-gear me-2"></i> Settings</a></li> -->
+<!--               <li><a class="dropdown-item" href="/profile"><i class="bi bi-person"></i> Profile</a></li>
+ --><!--               <li><a class="dropdown-item" href="#"><i class="bi bi-gear me-2"></i> Settings</a></li> -->
               <li><hr class="dropdown-divider"></li>
               <li><a class="dropdown-item text-danger" href="/logout"><i class="bi bi-box-arrow-right me-2"></i> Logout</a></li>
             </ul>
@@ -182,44 +182,106 @@
     <h5 class="offcanvas-title fw-bold">Menu</h5>
   </div>
   <div class="offcanvas-body">
+
     <div class="list-group list-group-flush">
-      <?php if (session('roleid')==1 || session('levelid')==2) { ?>
+      @if(auth()->check() && (auth()->user()->can('access menu') || session('levelid')==2 || session('levelid')==3))
         <a href="/menu" class="list-group-item list-group-item-action py-3">
           <i class="bi bi-book me-2"></i> Menu
         </a>
+      @endif
+      
+      @if(auth()->check() && (auth()->user()->can('access promotion') || session('levelid')==2 || session('levelid')==3))
         <a href="/promotions" class="list-group-item list-group-item-action py-3">
           <i class="bi bi-megaphone me-2"></i> Promotion
         </a>
-      <?php } ?>
+      @endif
 
-      <?php if (session('roleid')==2) { ?>
+      @if(auth()->check() && (auth()->user()->can('access customer order') || session('roleid')==2 || session('levelid')==3))
         <a href="/courier/orders" class="list-group-item list-group-item-action py-3">
-          <i class="bi bi-signpost me-2"></i> Order
+          <i class="bi bi-signpost me-2"></i>Customer Order
         </a>
-      <?php } ?>
+      @endif
+      
+      @if(auth()->check() && (auth()->user()->can('access my order') || session('roleid')==2 || session('levelid')==3))
+        <a href="/courier/myorders" class="list-group-item list-group-item-action py-3">
+          <i class="bi bi-signpost me-2"></i>My Order
+        </a>
+      @endif
 
-      <?php if (session('roleid')==1) { ?>
+      @if(auth()->check() && (auth()->user()->can('access user data') || session('levelid')==3))
         <a href="/userdata" class="list-group-item list-group-item-action py-3">
           <i class="bi bi-people me-2"></i> User Data
         </a>
-      <?php } ?>
+      @endif
 
-      <?php if (session('levelid')==2) { ?>
+      @if(auth()->check() && (auth()->user()->can('access activity logs') || session('levelid')==3))
+        <a href="/activitylogs" class="list-group-item list-group-item-action py-3">
+          <i class="bi bi-clock-history me-2"></i> Activity Logs
+        </a>
+      @endif
+
+      @if(auth()->check() && (auth()->user()->can('access history') || session('levelid')==2 || session('levelid')==3))
       <a href="/historytransaction" class="list-group-item list-group-item-action py-3">
         <i class="bi bi-clock-history me-2"></i> History
       </a>
-      <?php } ?>
+      @endif
 
-      <?php if (session('roleid')==4) { ?>
+      @if(auth()->check() && (auth()->user()->can('chat customer service') || session('levelid')==2 || session('levelid')==3))
+      <a href="/support" class="list-group-item list-group-item-action py-3">
+        <i class="bi bi-chat-left-dots me-2"></i> Chat CS
+      </a>
+      @endif
+      
+      @if(auth()->check() && (session('levelid')==2 || session('levelid')==3 || auth()->user()->can('access menu')))
+      <a href="/account" class="list-group-item list-group-item-action py-3">
+        <i class="bi bi-person me-2"></i> Accounts
+      </a>
+      @endif
+
+      @if(auth()->check() && (auth()->user()->can('access report') || session('levelid')==3))
         <a href="/report" class="list-group-item list-group-item-action py-3">
           <i class="bi bi-file-earmark-bar-graph me-2"></i> Monthly Report
         </a>
         <a href="/daily" class="list-group-item list-group-item-action py-3">
           <i class="bi bi-file-earmark-bar-graph me-2"></i> Daily Report
         </a>
-      <?php } ?>
+      @endif
+
+      @if(auth()->check() && (auth()->user()->can('access customer service') || session('levelid')==3))
+
+        <a href="/support/cs" class="list-group-item list-group-item-action py-3">
+          <i class="bi bi-chat-left-dots me-2"></i>Customer Service
+        </a>
+      @endif
+
+      {{-- Superadmin / Advanced Features --}}
+      
+      @if(auth()->check() && (auth()->user()->can('access setting') || session('levelid')==3))
+        <a href="/setting" class="list-group-item list-group-item-action py-3">
+          <i class="bi bi-gear me-2"></i> Setting
+        </a>
+      @endif
+      
+      @if(auth()->check() && (auth()->user()->can('access restore') || session('levelid')==3))
+        <a href="/restore" class="list-group-item list-group-item-action py-3">
+          <i class="bi bi-recycle me-2"></i> Restore
+        </a>
+      @endif
+      
+      @if(auth()->check() && (auth()->user()->can('access role permission') || session('levelid')==3))
+        <a href="/accessmanagement" class="list-group-item list-group-item-action py-3">
+          <i class="bi bi-wrench-adjustable me-2"></i> Role Permission
+        </a>
+      @endif
+      
+      @if(auth()->check() && (auth()->user()->can('access backup') || session('levelid')==3))
+        <a href="/backup" class="list-group-item list-group-item-action py-3">
+          <i class="bi bi-database me-2"></i> Back Up
+        </a>
+      @endif
     </div>
   </div>
+
 </div>
 
 <br><br><br>

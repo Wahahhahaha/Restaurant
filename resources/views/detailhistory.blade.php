@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Cetak Order #{{ $order->orderid }}</title>
+    <title>Print Order #{{ $order->orderid }}</title>
 
 </head>
 

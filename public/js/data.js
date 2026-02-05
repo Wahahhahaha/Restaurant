@@ -24,6 +24,103 @@ let modal = new bootstrap.Modal(document.getElementById('login'));
     modal.show();
 }
 
+// ================================== HOME ========================================
+
+document.addEventListener('DOMContentLoaded', function () {
+
+  const canvas = document.getElementById('salesChart');
+
+  // ❗ JIKA HALAMAN TIDAK PUNYA CHART → STOP
+  if (!canvas) return;
+
+  const ctx = canvas.getContext('2d');
+  let chart;
+
+  let currentType = 'daily';
+  let currentChartType = 'bar';
+
+  function loadChart(type = currentType, chartType = currentChartType) {
+    currentType = type;
+    currentChartType = chartType;
+
+    fetch(`/sales/chart?type=${type}`)
+      .then(res => res.json())
+      .then(data => {
+
+        const labels = data.map(item => item.label);
+        const totals = data.map(item => item.total);
+
+        if (chart) chart.destroy();
+
+        const baseColor = '#7A5E4B';
+        const pieColors = [
+            '#7A5E4B', '#9C7C64', '#BE9B7B', '#E0B993', '#F2D8B3', '#D4B48F', '#B6906B'
+        ];
+
+        let config = {
+          type: chartType,
+          data: {
+            labels: labels,
+            datasets: [{
+              label: 'Total Sales (Rp)',
+              data: totals,
+              backgroundColor: chartType === 'pie' ? pieColors : baseColor,
+              borderColor: baseColor,
+              borderWidth: 1,
+              fill: chartType !== 'line' // Default fill for bar, no fill for line usually (or explicit false)
+            }]
+          },
+          options: {
+            responsive: true,
+            plugins: {
+              legend: { display: chartType === 'pie' }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: {
+                  callback: value => 'Rp ' + value.toLocaleString('id-ID')
+                }
+              }
+            }
+          }
+        };
+
+        if (chartType === 'line') {
+            config.data.datasets[0].fill = false;
+            config.data.datasets[0].tension = 0.1;
+        }
+
+        if (chartType === 'pie') {
+            delete config.options.scales;
+        }
+
+        chart = new Chart(ctx, config);
+      });
+  }
+
+  loadChart();
+
+  document.querySelectorAll('.btn-time').forEach(btn => {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.btn-time').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      loadChart(this.dataset.type, currentChartType);
+    });
+  });
+
+  document.querySelectorAll('.btn-chart-type').forEach(btn => {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.btn-chart-type').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      loadChart(currentType, this.dataset.chart);
+    });
+  });
+
+});
+
+
+
 // ================================== MENU ========================================
 
 function openAddMenu() {
@@ -42,8 +139,16 @@ function closeAddMenu() {
 
 $(document).ready(function () {
 
-    $("#addMenuForm").on("submit", function (e) {
+    // Cegah double binding dengan .off()
+    $("#addMenuForm").off("submit").on("submit", function (e) {
         e.preventDefault();
+
+        // 1. Ambil tombol submit
+        const btnSubmit = $(this).find('button[type="submit"]');
+        const originalText = btnSubmit.text();
+
+        // 2. Disable tombol
+        btnSubmit.prop('disabled', true).text('Saving...');
 
         let formData = new FormData(this);
 
@@ -53,16 +158,14 @@ $(document).ready(function () {
         })
         .then(res => res.json())
         .then(res => {
-
             if (res.success) {
-
                 const menuGrid = document.getElementById('menuGrid');
 
                 // HTML item baru
                 const newItem = `
-                    <div class="menu-card">
+                    <div class="menu-card" id="menuCard_${res.data.menuid}">
                         <div class="menu-img-wrapper">
-                            <img src="/storage/${res.data.picture}" class="menu-img">
+                            <img src="${res.data.picture ? '/storage/' + res.data.picture : '/images/default-menu.jpg'}" class="menu-img">
                         </div>
 
                         <div class="menu-body">
@@ -72,81 +175,127 @@ $(document).ready(function () {
 
                             <div class="admin-actions">
                                 <button type="button" class="btn-edit"
-                                    onclick="openDetailMenu('${res.data.menuid}', '${res.data.menuname}', '${res.data.price}', '${res.data.detail}')">
+                                    onclick="openDetailMenu('${res.data.menuid}', '${res.data.menuname}', '${res.data.price}', '${res.data.detail}', '${res.data.stock}', '${res.data.categoryid}')">
                                     Action
                                 </button>
                             </div>
                         </div>
                     </div>
                 `;
-                menuGrid.insertAdjacentHTML('beforeend', newItem);
+                
+                // INSERT SESUAI ABJAD
+                const cards = Array.from(menuGrid.querySelectorAll('.menu-card'));
+                let inserted = false;
 
-                // Tutup modal
+                for (let card of cards) {
+                    const title = card.querySelector('.menu-title').innerText.trim();
+                    if (res.data.menuname.localeCompare(title, 'id', { sensitivity: 'base' }) < 0) {
+                        card.insertAdjacentHTML('beforebegin', newItem);
+                        inserted = true;
+                        break;
+                    }
+                }
+
+                if (!inserted) {
+                    menuGrid.insertAdjacentHTML('beforeend', newItem);
+                }
+
+                // Tutup modal & Reset form
                 $("#addMenu").modal("hide");
+                this.reset();
             }
+        })
+        .catch(err => {
+            console.error(err);
+            alert("Terjadi kesalahan saat menyimpan menu.");
+        })
+        .finally(() => {
+            // 3. Enable kembali tombol (wajib di finally agar selalu jalan)
+            btnSubmit.prop('disabled', false).text(originalText);
         });
     });
 });
 
 
 
-function openDetailMenu(menuid, menuname, price, detail) {
+function openDetailMenu(menuid, menuname, price, detail, stock,categoryid) {
 
     document.getElementById('modalMenuId').value = menuid;
     document.getElementById('modalName').value   = menuname;
     document.getElementById('modalPrice').value  = price;
     document.getElementById('modalDetail').value = detail;
+    document.getElementById('modalStock').value = stock;
+
+    // 🔥 SET CATEGORY
+    document.getElementById('modalCategoryedit').value = categoryid;
 
     const modalEl = document.getElementById('DetailMenu');
-    const modal = new bootstrap.Modal(modalEl);
+    const modal   = new bootstrap.Modal(modalEl);
     modal.show();
 
-    document.getElementById('btnEdit').onclick = () => {
-    const form = document.getElementById('editMenu');
-    const formData = new FormData(form);
+    // reset event
+    let btnEdit = document.getElementById('btnEdit');
+    btnEdit.replaceWith(btnEdit.cloneNode(true));
+    btnEdit = document.getElementById('btnEdit');
 
-    fetch(`/savemenu/${menuid}`, {
-        method: "POST",
-        body: formData
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
+    btnEdit.onclick = function () {
+        const form = document.getElementById('editMenu');
+        const formData = new FormData(form);
 
-            // 🔥 Update UI tanpa reload
+        fetch(`/savemenu/${menuid}`, {
+            method: "POST",
+            body: formData,
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        })
+        .then(res => res.json())
+        .then(data => {
+            console.log(data);
+            if (!data.success) {
+                alert("Gagal update menu");
+                return;
+            }
+
+            // update card
             const card = document.getElementById(`menuCard_${menuid}`);
+            if (card) {
+                card.querySelector(".menu-title").innerText = data.data.menuname;
+                card.querySelector(".menu-desc").innerText  = data.data.detail;
+                card.querySelector(".menu-price").innerText =
+                    "Rp " + Number(data.data.price).toLocaleString('id-ID');
 
-            card.querySelector(".menu-img").src  = `/storage/${data.data.picture}`;
-            card.querySelector(".menu-title").innerText = data.data.menuname;
-            card.querySelector(".menu-desc").innerText  = data.data.detail;
-            card.querySelector(".menu-price").innerText = 
-                "Rp " + Number(data.data.price).toLocaleString();
+                if (data.data.picture) {
+                    card.querySelector(".menu-img").src =
+                        `/storage/${data.data.picture}`;
+                }
+            }
 
-            // Tutup modal
-            bootstrap.Modal.getInstance(document.getElementById('DetailMenu')).hide();
-        }
-    });
-};
+            modal.hide();
+        });
+    };
 
-document.getElementById('btnDelete').onclick = () => {
-    if (confirm("Are you sure to delete this menu?")) {
+
+    // =====================
+    // BTN DELETE (AMAN)
+    // =====================
+    let btnDelete = document.getElementById('btnDelete');
+    btnDelete.replaceWith(btnDelete.cloneNode(true));
+    btnDelete = document.getElementById('btnDelete');
+
+    btnDelete.onclick = function () {
+        if (!confirm("Are you sure to delete this menu?")) return;
 
         fetch(`/deletemenu/${menuid}`, { method: "GET" })
         .then(res => res.json())
         .then(data => {
             if (data.success) {
-
-                // 🔥 Hapus elemen dari UI
-                document.getElementById(`menuCard_${menuid}`).remove();
-
-                // Tutup modal
-                bootstrap.Modal.getInstance(document.getElementById('DetailMenu')).hide();
+                const card = document.getElementById(`menuCard_${menuid}`);
+                if (card) card.remove();
+                modal.hide();
             }
         });
-    }
-};
-
+    };
 }
+
 
 
 function closeDetailMenu() {
@@ -158,82 +307,132 @@ function closeDetailMenu() {
     };
 }
 
-$(document).ready(function () {
+document.addEventListener('DOMContentLoaded', function () {
 
-    function loadMenu(search = "") {
-        $.ajax({
-            url: "/menu/search",
-            type: "GET",
-            data: { search: search },
-            success: function (res) {
+    const grid        = document.getElementById('menuGrid');
+    const searchInput = document.getElementById('menuSearch');
+    const catButtons  = document.querySelectorAll('.cat-btn');
 
-                let grid = $("#menuGrid");
-                grid.empty();
+    if (!grid || !searchInput) return;
 
-                res.data.forEach(menu => {
+    let activeCategory = 'all';
+    let controller     = null;
 
-                    let adminButtons = "";
-                    let buyerButtons = "";
+    // =========================
+    // LOAD MENU (CORE FUNCTION)
+    // =========================
+    function loadMenu() {
 
-                    if (USER_LEVEL == 2) {
-                        buyerButtons = `
-                            <form class="addcart-form" action="/addcart" method="POST">
-                                <input type="hidden" name="_token" value="{{ csrf_token() }}">
-                                <input type="hidden" name="menuid" value="${menu.menuid}">
-                                <input type="hidden" name="menuname" value="${menu.menuname}">
-                                <input type="hidden" name="price" value="${menu.price}">
-                                <button type="submit" class="btn-add-cart">
-                                    <i class="bi bi-cart-plus me-1"></i> Add to Cart
-                                </button>
-                            </form>
-                        `;
-                    }
+        const keyword = searchInput.value.trim();
 
-                    if (USER_ROLE == 1) {
-                        adminButtons = `
-                            <div class="admin-actions">
-                                <button type="button" class="btn-edit"
-                                    onclick="openDetailMenu('${menu.menuid}', '${menu.menuname}', '${menu.price}', '${menu.detail}')">
-                                    Detail
-                                </button>
-                            </div>
-                        `;
-                    }
+        if (controller) controller.abort();
+        controller = new AbortController();
 
-                    grid.append(`
-                        <div class="menu-card">
-                            <div class="menu-img-wrapper">
-                                <img src="/storage/${menu.picture}" class="menu-img">
-                            </div>
-                            <div class="menu-body">
-                                <h3 class="menu-title">${menu.menuname}</h3>
-                                <p class="menu-desc">${menu.detail}</p>
-                                <div class="menu-price">Rp ${menu.price.toLocaleString()}</div>
-                                
-                                ${buyerButtons}
-                                ${adminButtons}
+        fetch(`/menu/filter?category=${activeCategory}&search=${encodeURIComponent(keyword)}`, {
+            signal: controller.signal
+        })
+        .then(res => res.json())
+        .then(res => {
 
-                            </div>
+            grid.innerHTML = '';
+
+            if (!res.data || res.data.length === 0) {
+                grid.innerHTML = `
+                    <p style="width:100%;text-align:center">
+                        Menu not found
+                    </p>`;
+                return;
+            }
+
+            res.data.forEach(menu => {
+
+                let buyerButtons = '';
+                let adminButtons = '';
+                let stockBadge   = '';
+
+                // BUYER
+                if (window.USER_LEVEL === 2 && menu.stock > 0) {
+                    buyerButtons = `
+                        <form class="addcart-form" action="/addcart" method="POST">
+                            <input type="hidden" name="_token"
+                                value="${document.querySelector('meta[name=csrf-token]').content}">
+                            <input type="hidden" name="menuid" value="${menu.menuid}">
+                            <input type="hidden" name="menuname" value="${menu.menuname}">
+                            <input type="hidden" name="price" value="${menu.price}">
+                            <button type="submit" class="btn-add-cart">
+                                <i class="bi bi-cart-plus me-1"></i> Add to Cart
+                            </button>
+                        </form>
+                    `;
+                }
+
+                // ADMIN
+                if (window.USER_ROLE === 8 || window.USER_ROLE === 1 || window.USER_LEVEL === 3) {
+                    adminButtons = `
+                        <div class="admin-actions">
+                            <button type="button" class="btn-edit"
+                              onclick='openDetailMenu(
+                                "${menu.menuid}",
+                                ${JSON.stringify(menu.menuname)},
+                                "${menu.price}",
+                                ${JSON.stringify(menu.detail)},
+                                "${menu.stock}",
+                                "${menu.categoryid}"
+                              )'>
+                              Detail
+                            </button>
                         </div>
-                    `);
+                    `;
+                }
 
-                });
+                // STOCK BADGE
+                if (menu.stock < 10 && menu.stock > 0) {
+                    stockBadge = `<span class="stock-badge low">Limited stock</span>`;
+                }
+
+                grid.insertAdjacentHTML('beforeend', `
+                    <div class="menu-card">
+                        <div class="menu-img-wrapper">
+                            <img src="/storage/${menu.picture}" class="menu-img">
+                        </div>
+                        <div class="menu-body">
+                            <h3 class="menu-title">${menu.menuname}</h3>
+                            <p class="menu-desc">${menu.detail}</p>
+                            <div class="menu-price">
+                                Rp ${Number(menu.price).toLocaleString('id-ID')}
+                            </div>
+                            ${stockBadge}
+                            ${buyerButtons}
+                            ${adminButtons}
+                        </div>
+                    </div>
+                `);
+            });
+        })
+        .catch(err => {
+            if (err.name !== 'AbortError') {
+                console.error(err);
             }
         });
     }
 
-    // SEARCH tanpa refresh
-    $("#btnSearch").on("click", function (e) {
-        e.preventDefault();
-        let keyword = $("#menuSearch").val();
-        loadMenu(keyword);
-    });
+    // =========================
+    // SEARCH REALTIME
+    // =========================
+    searchInput.addEventListener('input', loadMenu);
 
-    // RESET tanpa refresh
-    $("#btnReset").on("click", function (e) {
-        e.preventDefault();
-        $("#menuSearch").val("");
-        loadMenu("");
+    // =========================
+    // CATEGORY FILTER
+    // =========================
+    catButtons.forEach(btn => {
+        btn.addEventListener('click', function () {
+
+            catButtons.forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+
+            activeCategory = this.dataset.id;
+            loadMenu();
+        });
     });
 
 });
@@ -272,26 +471,37 @@ $(document).ready(function () {
     $("#addPromotionForm").on("submit", function (e) {
         e.preventDefault(); // cegah reload
 
+        // Loading state
+        const btn = $(this).find('button[type="submit"]');
+        const originalText = btn.text();
+        btn.prop('disabled', true).text('Saving...');
+
         $.ajax({
             url: "/savepromotions",
             type: "POST",
             data: $(this).serialize(),
- success: function (promo) {
+            success: function (promo) {
 
-    let modal = bootstrap.Modal.getInstance(
-        document.getElementById("AddPromotion")
-    );
-    modal.hide();                 // ❗ Tutup modal dulu
+                let modal = bootstrap.Modal.getInstance(
+                    document.getElementById("AddPromotion")
+                );
+                modal.hide();                 // ❗ Tutup modal dulu
 
-    appendPromoCard(promo);       // Tambah card
-    sortPromoCards();             // Baru sort
+                appendPromoCard(promo);       // Tambah card
+                sortPromoCards();             // Baru sort
 
-    $("#addPromotionForm")[0].reset();
-},
+                $("#addPromotionForm")[0].reset();
+                
+                // Restore button
+                btn.prop('disabled', false).text(originalText);
+            },
 
             error: function (xhr) {
                 console.log(xhr.responseText);
-                alert("Gagal menyimpan promo!");
+                alert("Failed to save promotion!");
+                
+                // Restore button
+                btn.prop('disabled', false).text(originalText);
             }
         });
 
@@ -299,9 +509,25 @@ $(document).ready(function () {
 
 });
 function appendPromoCard(promo) {
+    let timeHtml = '';
+    if (promo.start_time && promo.end_time) {
+        // Format time to HH:MM (simple slice if format is HH:MM:SS)
+        let start = promo.start_time.substring(0, 5);
+        let end = promo.end_time.substring(0, 5);
+        timeHtml = `<div class="promo-time" style="font-size: 0.9rem; color: #666; margin-bottom: 10px;">
+            <i class="bi bi-clock"></i> ${start} - ${end}
+        </div>`;
+    }
+
+    // Escape single quotes for HTML attribute usage
+    const pricesJson = JSON.stringify(promo.prices || {}).replace(/'/g, "&#39;");
+    // We use JSON.stringify for name to handle quotes safely in JS, then escape for HTML
+    const nameJson = JSON.stringify(promo.promotionname).replace(/'/g, "&#39;");
+
     let html = `
-        <div class="promo-card" data-promotionname="${promo.promotionname}">
+        <div class="promo-card" id="promoCard_${promo.id}" data-promotionname="${promo.promotionname}">
             <h5>${promo.promotionname}</h5>
+            ${timeHtml}
 
             <ul class="menu-list">
                 ${promo.menus.map(m => `
@@ -317,12 +543,14 @@ function appendPromoCard(promo) {
             </div>
     `;
 
-    // Jika levelid = 2 (user)
-    if (window.levelid == 2) {
+    // Jika levelid = 2 (user) atau 3 (superuser)
+    if (window.levelid == 2 || window.levelid == 3) {
         html += `
             <form action="/addcart" method="POST" class="promo-actions">
                 <input type="hidden" name="_token" value="${window.csrf}">
+                <input type="hidden" name="menuid" value="${promo.id}">
                 <input type="hidden" name="menuname" value="${promo.promotionname}">
+                <input type="hidden" name="promotionid" value="${promo.id}">
                 <input type="hidden" name="promotionname" value="${promo.promotionname}">
                 <input type="hidden" name="price" value="${promo.total}">
                 <button type="submit" class="btn-add-cart">Add to Cart</button>
@@ -330,13 +558,15 @@ function appendPromoCard(promo) {
         `;
     }
 
-    // Jika levelid = 1 (admin)
-    if (window.levelid == 1) {
+    html += `<br>`;
+
+    // Jika levelid = 1 (admin) atau 3 (superuser)
+    if (window.levelid == 1 || window.levelid == 3) {
         html += `
             <div class="promo-actions">
                 <button
                     class="btn-edit"
-                    onclick='openDetailPromotion("${promo.promotionid}", "${promo.promotionname}", ${JSON.stringify(promo.menus)})'>
+                    onclick='openDetailPromotion("${promo.id}", ${nameJson}, ${pricesJson}, "${promo.start_time || ''}", "${promo.end_time || ''}")'>
                     Detail
                 </button>
             </div>
@@ -374,6 +604,12 @@ document.querySelectorAll('input[data-menuid]').forEach(input => {
 form.onsubmit = function(e) {
     e.preventDefault();
 
+    // Loading state
+    const btn = form.querySelector('button[type="submit"]');
+    const originalText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
     const formData = new FormData(form);
 
     fetch(form.action, {
@@ -382,7 +618,14 @@ form.onsubmit = function(e) {
         headers: { "X-Requested-With": "XMLHttpRequest" }
     })
     .then(res => res.json())
-.then(data => {
+    .then(data => {
+
+        if (data.error) {
+            alert(data.error);
+            btn.disabled = false;
+            btn.textContent = originalText;
+            return;
+        }
 
     const card = document.getElementById(`promoCard_${promotionId}`);
     if (card) {
@@ -408,11 +651,11 @@ form.onsubmit = function(e) {
         const totalEl = card.querySelector('.promo-total span:last-child');
         totalEl.textContent = `Rp ${data.total.toLocaleString("id-ID")}`;
         // 🔥 Update tombol detail (biar pakai data terbaru)
-        const btn = card.querySelector(".btn-edit");
-        if (btn) {
-            btn.setAttribute(
+        const btnEdit = card.querySelector(".btn-edit");
+        if (btnEdit) {
+            btnEdit.setAttribute(
                 "onclick",
-                `openDetailPromotion("${promotionId}", "${data.promotionname}", ${JSON.stringify(data.prices)})`
+                `openDetailPromotion("${promotionId}", "${data.promotionname}", ${JSON.stringify(data.prices)}, "${data.start_time || ''}", "${data.end_time || ''}")`
                 );
         }
 
@@ -421,34 +664,66 @@ form.onsubmit = function(e) {
 
     // Tutup modal
     bootstrap.Modal.getInstance(document.getElementById('DetailPromotion')).hide();
+    
+    // Restore button
+    btn.disabled = false;
+    btn.textContent = originalText;
+})
+.catch(err => {
+    console.error(err);
+    alert("Gagal mengupdate promo!");
+    
+    // Restore button
+    btn.disabled = false;
+    btn.textContent = originalText;
 });
-
 };
 
 // DELETE PROMOTION
-document.getElementById('btnDeletePromotion').onclick = function () {
+    document.getElementById('btnDeletePromotion').onclick = function () {
 
-    if (!confirm("Yakin ingin menghapus promotion ini?")) return;
-
-    fetch(`/deletepromotion/${promotionName}`, {
-        method: "GET",
-        headers: {
-            "X-Requested-With": "XMLHttpRequest",
-            "X-CSRF-TOKEN": document.querySelector('input[name=_token]').value
+        if (!confirm("Are you sure delete this promotion?")) return;
+        
+        // Optimistic UI Update - Hapus dulu biar cepat
+        const cardId = `promoCard_${promotionId}`;
+        const card = document.getElementById(cardId);
+        
+        if (card) {
+            card.remove();
         }
-    })
-    .then(res => res.json())
-    .then(data => {
 
-        // 🔥 Hapus card dari daftar tanpa reload
-        const card = document.getElementById(`promoCard_${promotionId}`);
-        if (card) card.remove();
+        // Tutup modal langsung
+        const modalEl = document.getElementById('DetailPromotion');
+        const modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) {
+            modal.hide();
+        } else {
+            $(modalEl).modal('hide');
+        }
 
-        // Tutup modal
-        bootstrap.Modal.getInstance(document.getElementById('DetailPromotion')).hide();
-    })
-    .catch(err => console.error("Delete error:", err));
-};
+        // Kirim request di background
+        const encodedName = encodeURIComponent(promotionName);
+
+        fetch(`/deletepromotion/${encodedName}`, {
+            method: "DELETE",
+            headers: {
+                "X-Requested-With": "XMLHttpRequest",
+                "X-CSRF-TOKEN": document.querySelector('input[name=_token]').value
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.error) {
+                alert("Gagal menghapus promo: " + data.error);
+                location.reload(); // Restore state kalau gagal
+            }
+        })
+        .catch(err => {
+            console.error("Delete error:", err);
+            alert("Gagal menghapus promo! Koneksi error.");
+            location.reload(); // Restore state kalau error
+        });
+    };
     
 
     const modal = new bootstrap.Modal(document.getElementById('DetailPromotion'));
@@ -462,6 +737,8 @@ function check(){
   document.querySelectorAll('.itemCheckbox').forEach(cb => cb.checked = checked);
 });
 }
+
+
 
 function addModal(){
     document.getElementById('formModal').style.display="flex";
@@ -551,6 +828,58 @@ function updateCartUI(count){
         cartIcon.textContent = count;
     }
 }
+
+// ================================== CHECKOUT =============================================
+
+//   const toggle = document.getElementById('usePointToggle');
+
+//   const discountRow = document.getElementById('discountRow');
+//   const pointRow = document.getElementById('pointRow');
+//   const finalTotalRow = document.getElementById('finalTotalRow');
+
+//   const pointDiscountText = document.getElementById('pointDiscountText');
+//   const finalTotalText = document.getElementById('finalTotalText');
+//   const pointUsedInput = document.getElementById('pointUsedInput');
+
+// const subtotal = window.checkoutData.subtotal;
+// const maxPoint = window.checkoutData.maxPoint;
+// const pointValue = 100;           
+
+//   toggle.addEventListener('change', function () {
+
+//     if (this.checked) {
+
+//       // hitung potongan
+//       const discount = maxPoint * pointValue;
+//       const finalTotal = subtotal - discount;
+
+//       // tampilkan baris
+//       discountRow.style.display = '';
+//       pointRow.style.display = '';
+//       finalTotalRow.style.display = '';
+
+//       // isi nilai
+//       pointDiscountText.innerText =
+//         'Rp ' + discount.toLocaleString('id-ID');
+
+//       finalTotalText.innerText =
+//         'Rp ' + finalTotal.toLocaleString('id-ID');
+
+//       // kirim ke backend
+//       pointUsedInput.value = maxPoint;
+
+//     } else {
+
+//       // sembunyikan lagi
+//       discountRow.style.display = 'none';
+//       pointRow.style.display = 'none';
+//       finalTotalRow.style.display = 'none';
+
+//       // reset nilai
+//       pointUsedInput.value = 0;
+//     }
+
+//   });
 
 // ================================= Nampil History =======================================
 function showInvoiceModal(id) {
@@ -717,50 +1046,34 @@ $(document).ready(function () {
 
 
 // ======================================= COURIER ORDER =================================
-document.addEventListener("DOMContentLoaded", () => {
+function acceptOrder(orderId) {
+  fetch('/courier/accept/' + orderId, {
+    method: 'POST',
+    headers: {
+      'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+    }
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (!data.success) {
+      alert(data.message);
+      return;
+    }
+    location.reload();
+  });
+}
 
-    let forms = document.querySelectorAll(".update-form");
+function openproof(orderId) {
+  const modal = document.getElementById('deliveryModal');
+  const form = document.getElementById('deliveryForm');
 
-    console.log("Jumlah form ditemukan:", forms.length);
+  form.action = '/courier/delivered/' + orderId;
+  modal.style.display = 'block';
+}
 
-    forms.forEach(form => {
-
-        form.addEventListener("submit", function(e){
-            e.preventDefault();
-
-            let url = form.action;
-            let formData = new FormData(form);
-
-            fetch(url, {
-                method: "POST",
-                body: formData
-            })
-            .then(r => r.json())
-            .then(res => {
-
-                if(res.success){
-
-                    // update badge status
-                    let row = form.closest("tr");
-                    let badge = row.querySelector(".status-badge");
-                    let newStatus = formData.get("status");
-
-                    badge.textContent = newStatus.replace("_", " ");
-                    badge.className = "status-badge " + newStatus;
-
-                    // highlight select
-                    let select = form.querySelector(".status-select");
-                    select.style.background = "#d4edda";
-                    setTimeout(() => select.style.background = "", 600);
-                }
-
-            })
-            .catch(err => console.error(err));
-        });
-
-    });
-
-});
+function closeproof() {
+  document.getElementById('deliveryModal').style.display = 'none';
+}
 
 // ================================= MONTHLY REPORT ========================================
 

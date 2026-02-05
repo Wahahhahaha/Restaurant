@@ -35,4 +35,25 @@ return [
         ],
     ],
 
+    'discord' => [
+        'webhook_url' => env('DISCORD_WEBHOOK_URL'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Google reCAPTCHA v2 Configuration
+    |--------------------------------------------------------------------------
+    |
+    | These credentials are used for Google reCAPTCHA v2 verification
+    | when CAPTCHA_MODE is set to 'online' in config/captcha_mode.php
+    |
+    | Get your keys from: https://www.google.com/recaptcha/admin
+    |
+    */
+
+    'recaptcha' => [
+        'site_key' => env('RECAPTCHA_SITE_KEY'),
+        'secret_key' => env('RECAPTCHA_SECRET_KEY'),
+    ],
+
 ];

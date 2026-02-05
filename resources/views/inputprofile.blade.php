@@ -54,15 +54,6 @@ value="<?= htmlspecialchars($data->username) ?>"
             required>
         </div>
 
-        <div class="form-group">
-          <label for="password" class="form-label">Password</label>
-          <input type="text"
-            class="form-input"
-            name="password"
-            id="password"
-            placeholder="Enter new password"
-            >
-        </div>
 
         <!-- Tombol Save -->
         <div class="d-grid mt-4">

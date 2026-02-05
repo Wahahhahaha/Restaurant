@@ -36,6 +36,7 @@ class Table extends Model
             "$table1.username",
             "$table1.password",
             "$table1.levelid",
+            "$table1.email_verified_at",
             "$table2.buyerid",
             "$table3.employerid",
             "$table3.roleid"

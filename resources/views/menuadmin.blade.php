@@ -36,9 +36,9 @@
 
 <div class="offcanvas offcanvas-start" id="demo">
   <div class="offcanvas-header">
-    <h3 class="offcanvas-title">Selamat datang, <?= session('username'); ?></h3>
-    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
-  </div>
+        <h3 class="offcanvas-title">Welcome, <?= session('username'); ?></h3>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
   <div class="offcanvas-body">
     <a href="/profile" class="nav-item nav-link active"><p>Data</p></a>
     <a href="/amenu" class="nav-item nav-link active"><p>Menu</p></a>

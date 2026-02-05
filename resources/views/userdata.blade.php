@@ -359,6 +359,16 @@
       <a href="#" class="sort-btn" data-order="user.username" data-sort="asc">Username ↑</a>
       <a href="#" class="sort-btn" data-order="user.username" data-sort="desc">Username ↓</a>
     </div>
+
+    <div style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+        <a href="/users/export" class="search-btn" style="text-decoration: none; display: inline-block;">Export Users</a>
+        
+        <form action="/users/import" method="POST" enctype="multipart/form-data" style="display: flex; gap: 10px; align-items: center;">
+            @csrf
+            <input type="file" name="file" class="search-input" style="width: auto;" required>
+            <button type="submit" class="search-btn">Import Users</button>
+        </form>
+    </div>
   </div>
 
   <!-- User Grid -->

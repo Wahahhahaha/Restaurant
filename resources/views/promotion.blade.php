@@ -122,10 +122,26 @@
     <div class="page-header">
       <h3 class="page-title">Today's Deals</h3>
 
-      <?php if (session('levelid') == 1) { ?>
+      <?php if (session('levelid') == 1 || session('levelid') == 3) { ?>
         <button class="btn-admin-add" onclick="openAddPromotion()">
           <i class="bi bi-plus-circle me-2"></i> Add Promotion
         </button>
+        <div class="import-export-group" style="position: relative; display: inline-block; margin-left: 10px;">
+          <a href="/promotions/export" class="btn-admin-add" style="background-color:#9c8a7d; color:white;">Export</a>
+          <button type="button" class="btn-admin-add" style="background-color:#9c8a7d; color:white;" onclick="document.getElementById('importPromotionForm').style.display='block'">Import</button>
+          
+          <form id="importPromotionForm" action="/promotions/import" method="POST" enctype="multipart/form-data" style="display:none; position:absolute; top:100%; left:0; z-index:9999; background:white; border:1px solid #eee; border-radius:16px; padding:16px; box-shadow:0 5px 20px rgba(0,0,0,0.2); width:320px;">
+            @csrf
+            <h6 style="margin:0 0 10px 0;">Import Promotions (Excel)</h6>
+            <div class="mb-2">
+              <input type="file" name="file" required accept=".xlsx,.xls">
+            </div>
+            <div style="text-align: right; display:flex; gap:8px; justify-content:flex-end;">
+              <button type="button" onclick="document.getElementById('importPromotionForm').style.display='none'" style="background:#ccc; border:none; border-radius:8px; padding:6px 12px;">Cancel</button>
+              <button type="submit" style="background:#7A5E4B; color:white; border:none; border-radius:8px; padding:6px 12px;">Upload</button>
+            </div>
+          </form>
+        </div>
       <?php } ?>
 
     </div>
@@ -138,6 +154,12 @@
 
 
         <h5 class="promo-title">{{ $promo['promotionname'] }}</h5>
+
+        @if(!empty($promo['start_time']) && !empty($promo['end_time']))
+          <div class="promo-time" style="font-size: 0.9rem; color: #666; margin-bottom: 10px;">
+            <i class="bi bi-clock"></i> {{ date('H:i', strtotime($promo['start_time'])) }} - {{ date('H:i', strtotime($promo['end_time'])) }}
+          </div>
+        @endif
 
         <ul class="menu-list">
           @foreach($promo['menus'] as $menu)
@@ -152,7 +174,7 @@
           <span>Rp {{ number_format($promo['total'], 0, ',', '.') }}</span>
         </div>
 
-        <?php if(session('levelid') == 2) { ?>
+        <?php if(session('levelid') == 2 || session('levelid') == 3) { ?>
           <form action="/addcart" method="POST" class="promo-actions">
             @csrf
             <input type="hidden" name="menuid" value="{{ $promo['promotionid'] }}">
@@ -163,15 +185,17 @@
             <button type="submit" class="btn-add-cart">Add to Cart</button>
           </form>
         <?php } ?>
-
-        <?php if(session('levelid') == 1) { ?>
+<br>
+        <?php if(session('levelid') == 1 || session('levelid') == 3) { ?>
           <div class="promo-actions">
            <button
            class="btn-edit"
            onclick='openDetailPromotion(
             "<?= $promo['promotionid'] ?>",
             "<?= htmlspecialchars($promo['promotionname'], ENT_QUOTES) ?>",
-            <?= json_encode($promo['prices'] ?? []) ?>)'>
+            <?= json_encode($promo['prices'] ?? []) ?>,
+            "<?= $promo['start_time'] ?? '' ?>",
+            "<?= $promo['end_time'] ?? '' ?>")'>
             Detail
           </button>
 
@@ -204,35 +228,48 @@
         <input type="text" class="form-control" name="promotionname" required>
       </div>
 
+      <div class="row mt-3">
+          <div class="col-md-6">
+              <label class="form-label">Start Time (Optional)</label>
+              <input type="time" class="form-control" name="start_time">
+          </div>
+          <div class="col-md-6">
+              <label class="form-label">End Time (Optional)</label>
+              <input type="time" class="form-control" name="end_time">
+          </div>
+      </div>
+
       <div class="form-group">
-        <label class="form-label">Menus & Prices</label>
+        <label class="form-label mt-3">Menus & Prices</label>
 
         <div class="menu-card mt-2">
 
-          <?php foreach ($ban as $key): ?>
-            <div class="row">
-
-              <div class="col" style="font-weight: 600;">
-                <?= htmlspecialchars($key->menuname) ?>
-              </div>
-
-              <div class="col" style="width: 140px; color:#777;">
-                Rp <?= number_format($key->price, 0, ',', '.') ?>
-              </div>
-
-              <div style="width: 150px;">
-                <input type="number"
-                name="prices[<?= $key->menuid ?>]"
-                class="form-input"
-                min="0"
-                placeholder="Promo price">
-              </div>
-
+      
+          <div class="search-form d-flex align-items-center gap-2 mt-2 mb-3">
+            <div class="search-input-wrapper" style="position: relative; flex-grow: 1;">
+              <i class="bi bi-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 0.9rem;"></i>
+              <input type="text" id="addMenuSearch"
+                     class="form-control"
+                     placeholder="Search menu..."
+                     style="border-radius: 8px; border: 1px solid #ccc; padding: 8px 12px 8px 32px; font-size: 14px;background-image: none;">
             </div>
-          <?php endforeach; ?>
 
+        <button id="btnAddSearch" type="button" class="search-btn" >Search</button>
+<!--         <button id="btnReset" type="button" class="search-btn">Reset</button>
+ -->      </div>
+
+          <div class="menu-card" style="background: #fafafa; border: 1px solid #eee; border-radius: 10px; padding: 12px; max-height: 280px; overflow-y: auto;">
+             <div id="addPromoMenuList">
+                @include('partials.menu_list', ['ban' => $ban])
+             </div>
         </div>
       </div>
+      </div>
+
+    <div id="addMenuPagination">
+        @include('partials.menu_pagination', ['ban' => $ban])
+    </div>
+</div>
 
       <div class="modal-footer mt-3">
         <button type="submit" class="btn-edit">Save</button>
@@ -246,65 +283,83 @@
 <!-- MODAL DETAIL PROMOTION -->
 <div id="DetailPromotion" class="modal fade">
   <div class="modal-dialog modal-dialog-centered modal-lg">
-    <div class="modal-content" style="border-radius: 24px; background: white; padding: 20px; max-width: 800px; width: 90%; margin: 0 auto;">
+    <div class="modal-content" style="border-radius: 24px; background: white; padding: 20px; max-width: 800px; width: 90%; margin: 0 auto; box-shadow: 0 4px 16px rgba(0,0,0,0.06);">
 
-      <div class="modal-header">
-        <h5 class="modal-title"
-        style="font-family:'Playfair Display', serif; font-size:22px; font-weight:700;">
-        Detail Promotion
-      </h5>
-      <button type="button" class="btn-close" data-bs-dismiss="modal" id="btnClose"></button>
-    </div>
-
-    <form id="detailPromotionForm" method="POST" class="was-validated">
-      @csrf
-
-      <!-- Promotion Name -->
-      <div class="form-group px-3 pt-3">
-        <label class="form-label">Promotion Name</label>
-        <input type="text" class="form-control" id="detailPromotionName" name="promotionname" required>
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title" style="font-family:'Playfair Display', serif; font-size:22px; font-weight:700;">
+          Detail Promotion
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" id="btnClose" aria-label="Close"></button>
       </div>
 
-      <!-- Menu List -->
-      <div class="form-group px-3 mt-3">
-        <label class="form-label">Menus & Prices</label>
+      <form id="detailPromotionForm" method="POST" class="was-validated mt-3">
+        @csrf
 
-        <div class="menu-card">
+        
 
-          <?php foreach ($ban as $key): ?>
-            <div class="row">
-
-              <div class="col" style="font-weight: 600;">
-                <?= htmlspecialchars($key->menuname) ?>
-              </div>
-
-              <div class="col" style="width: 140px; color:#777;">
-                Rp <?= number_format($key->price, 0, ',', '.') ?>
-              </div>
-
-              <div style="width: 150px;">
-                <input style="width: 600px;" type="number"
-                class="form-input"
-                data-menuid="<?= $key->menuid ?>"
-                name="prices[<?= $key->menuid ?>]"
-                placeholder="Promo price">
-
-              </div>
-
-            </div>
-          <?php endforeach; ?>
-
+        <!-- Promotion Name -->
+        <div class="form-group mb-4">
+          <label class="form-label">Promotion Name</label>
+          <input type="text" class="form-control" id="detailPromotionName" name="promotionname" required
+                 style="border-radius: 8px; border: 1px solid #ccc; padding: 8px 12px; font-size: 15px; background-image: none;">
+          <div class="invalid-feedback">This field is required.</div>
         </div>
-      </div>
 
-      <div class="modal-footer mt-3">
-        <button type="submit" id="btnEditPromotion" class="btn-edit">Edit</button>
-        <button type="button" id="btnDeletePromotion" class="btn-delete">Delete</button>
-      </div>
-    </form>
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <label class="form-label">Start Time (Optional)</label>
+                <input type="time" class="form-control" id="detailStartTime" name="start_time">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">End Time (Optional)</label>
+                <input type="time" class="form-control" id="detailEndTime" name="end_time">
+            </div>
+        </div>
 
+        <!-- Menu & Prices -->
+        <div class="form-group">
+          <label class="form-label">Menus & Prices</label>
+
+          <!-- Search Bar -->
+          <div class="search-form d-flex align-items-center gap-2 mt-2 mb-3">
+            <div class="search-input-wrapper" style="position: relative; flex-grow: 1;">
+              <i class="bi bi-search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 0.9rem;"></i>
+              <input type="text" id="detailMenuSearch"
+                     class="form-control"
+                     placeholder="Search menu..."
+                     style="border-radius: 8px; border: 1px solid #ccc; padding: 8px 12px 8px 32px; font-size: 14px; background-image: none;">
+            </div>
+            <button id="btnDetailSearch" type="button" class="search-btn">
+              Search
+            </button>
+          </div>
+
+          <!-- Menu List -->
+          <div class="menu-card" style="background: #fafafa; border: 1px solid #eee; border-radius: 10px; padding: 12px; max-height: 280px; overflow-y: auto;">
+            <div id="detailPromoMenuList">
+               <!-- Content loaded via AJAX -->
+               <div class="text-center py-4 text-muted">
+                <div class="spinner-border spinner-border-sm mb-2" role="status"></div>
+                <div>Loading menus...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="detailPromoPagination" class="d-flex justify-content-center mt-3"></div>
+
+
+
+        <!-- Footer Buttons -->
+        <div class="modal-footer border-0 p-0 mt-4 d-flex justify-content-end gap-2">
+          <button type="button" id="btnDeletePromotion" class="btn-delete">Delete</button>
+          <button type="submit" id="btnEditPromotion" class="btn-edit" >
+            Edit
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
-</div>
 </div>
 
 <script>
@@ -312,10 +367,9 @@
     window.csrf = "{{ csrf_token() }}";
 </script>
 
-
 <script>
-  // closeDetailPromotion();
     updateCartUI();
-  // reload();
 </script>
-@stack('scripts')
+
+@include('partials.ajax_script')
+

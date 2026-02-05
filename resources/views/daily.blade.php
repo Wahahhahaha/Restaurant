@@ -338,7 +338,7 @@
             <?php foreach ($tanggalSemua as $i => $tgl): ?>
               <tr>
                 <td><?= $loop->iteration ?? ($i + 1) ?></td>
-                <td><?= \Carbon\Carbon::parse($tgl)->locale('id')->translatedFormat('d M Y') ?></td>
+                <td><?= \Carbon\Carbon::parse($tgl)->locale('en')->translatedFormat('d M Y') ?></td>
                 <td class="action-cell">
                    <form action="/dailyreport" method="get" target="_blank">
                     <input type="hidden" name="tanggal" value="<?= $tgl ?>">
